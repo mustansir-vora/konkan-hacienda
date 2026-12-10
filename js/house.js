@@ -193,13 +193,15 @@ export function buildHouse(ctx) {
     // double-sided look: mesh side set in material
   };
 
-  const STAIR = { S: [-0.8, 6.1], th: (-26 * Math.PI) / 180, L: 5.0 };
+  const STAIR = { S: [2.055, 4.574], th: (-20 * Math.PI) / 180, L: 3.34 };
   const allOpen = [GF, FF].map((D) => D.walls.filter((x) => x.kind !== 'rail').flatMap((x) => x.open || []));   // an opening cuts whichever wall it really lies on
   const toPx = ([x, z]) => [x / M_PER_PX + ORIGIN[0], z / M_PER_PX + ORIGIN[1]];
-  {  // stair head opens onto the first-floor gallery rail
-    const sd = [Math.cos(STAIR.th), Math.sin(STAIR.th)], sn = [-sd[1], sd[0]]; const q = [STAIR.S[0] + sd[0] * (STAIR.L + 0.9) + sn[0] * -0.2, STAIR.S[1] + sd[1] * (STAIR.L + 0.9) + sn[1] * -0.2];
-    const ra = [3.4, 3.3], rb = [6.6, 2.2]; const rl = Math.hypot(rb[0] - ra[0], rb[1] - ra[1]), rd = [(rb[0] - ra[0]) / rl, (rb[1] - ra[1]) / rl]; const t = Math.max(0.9, Math.min(rl - 0.9, (q[0] - ra[0]) * rd[0] + (q[1] - ra[1]) * rd[1]));
-    const c = [ra[0] + rd[0] * t, ra[1] + rd[1] * t]; allOpen[1].push({ a: toPx([c[0] - rd[0] * 0.8, c[1] - rd[1] * 0.8]), b: toPx([c[0] + rd[0] * 0.8, c[1] + rd[1] * 0.8]), type: 'arch' });
+  {  // the stair head opens onto the first-floor gallery rail: the rail is cut from ~2 m before the head to just beyond the landing
+    const su = [Math.cos(STAIR.th), Math.sin(STAIR.th)]; const head = [STAIR.S[0] + su[0] * STAIR.L, STAIR.S[1] + su[1] * STAIR.L];
+    const ra = [3.4, 3.3], rb = [6.6, 2.2]; const rl = Math.hypot(rb[0] - ra[0], rb[1] - ra[1]), rd = [(rb[0] - ra[0]) / rl, (rb[1] - ra[1]) / rl];
+    const proj = (q) => Math.max(0.3, Math.min(rl - 0.3, (q[0] - ra[0]) * rd[0] + (q[1] - ra[1]) * rd[1]));
+    const t0 = proj([head[0] - su[0] * 2.0, head[1] - su[1] * 2.0]), t1 = proj([head[0] + su[0] * 1.4, head[1] + su[1] * 1.4]);
+    allOpen[1].push({ a: toPx([ra[0] + rd[0] * t0, ra[1] + rd[1] * t0]), b: toPx([ra[0] + rd[0] * t1, ra[1] + rd[1] * t1]), type: 'arch' });
   }
   const buildWall = (fl, w) => {
     const g = floorsG[fl]; const y0 = floorY(fl), top = ceilY(fl); const t = w.t || WALL_T;
@@ -310,27 +312,57 @@ export function buildHouse(ctx) {
     }
   });
 
-  // ---- staircase (GF -> FF), open-air flight along the artwork wall -----------------
+  // ---- staircase (GF -> FF) ---------------------------------------------------------------
+  // Per the plan: a short 4-riser flight (A) from the passage tip, a 3-riser curved winder, then a 13-riser flight (B)
+  // along the ARTWORK wall; B tops out at the guest-bath wall where the first-floor landing meets the passage.
   const stair = (() => {
-    const th = STAIR.th, SL = STAIR.L; const S = STAIR.S, E = [S[0] + Math.cos(th) * SL, S[1] + Math.sin(th) * SL]; const dx = E[0] - S[0], dz = E[1] - S[1]; const L = Math.hypot(dx, dz); const u = [dx / L, dz / L], n = [-u[1], u[0]];
-    const base = LV.ground, rise = LV.f1 - base, count = 20, riser = rise / count, tread = L / (count - 1), wdt = 1.15;
-    const g = floorsG[0]; const mat = mats.slot('stair'); const st = [];
-    const geoBox = new THREE.BoxGeometry(1, 1, 1);
-    for (let i = 0; i < count - 1; i++) {
-      const y = base + riser * (i + 1); const c = [S[0] + u[0] * (tread * (i + 0.5)), S[1] + u[1] * (tread * (i + 0.5))];
-      const m = new THREE.Mesh(geoBox, mat); m.scale.set(tread, riser * (i + 1) + 0.25, wdt); m.position.set(c[0], y - (riser * (i + 1) + 0.25) / 2 + 0.0, c[1]); m.rotation.y = -Math.atan2(u[1], u[0]); m.castShadow = m.receiveShadow = true; g.add(m);
+    const base = LV.f0, N = 20, riser = (LV.f1 - base) / N;
+    const g = floorsG[0]; const mat = mats.slot('stair'); const pxw = ([x, y]) => W([x, y]);
+    const ang = STAIR.th, u = [Math.cos(ang), Math.sin(ang)], n = [-u[1], u[0]];         // u: along flight B (east-north-east), n: to its south side
+    const wdt = 1.15, S = STAIR.S, L = STAIR.L, E = [S[0] + u[0] * L, S[1] + u[1] * L];
+    const addStep = (polyPx, k, solidFrom = LV.ground) => {   // polyPx: plan-pixel polygon; k: riser index (1..N)
+      const poly = polyPx.map(pxw); const y = base + riser * k;
+      mesh(flatPoly(poly, y, true, 1).build(), mat, g, { name: 'stair.tread' });
+      mesh(polySides(poly, solidFrom, y).build(), mat, g, { name: 'stair.riser' });
+      walkables.push({ floor: 0, poly, y, stair: true });
+    };
+    // intersection helper (plan px): line p + t*d with segment a-b
+    const hit = (p0, d, a, b) => { const ex = b[0] - a[0], ey = b[1] - a[1]; const den = d[0] * ey - d[1] * ex; const t = ((a[0] - p0[0]) * ey - (a[1] - p0[1]) * ex) / den; return [p0[0] + d[0] * t, p0[1] + d[1] * t]; };
+    // ---- flight A: four risers between the big dining/foyer wall (west) and the yellow window wall (east)
+    const YA = [1790, 1548], YB = [1818, 1615], dA = [Math.cos(-0.385), Math.sin(-0.385)];
+    const Wp = [[1653, 1603], [1663, 1627], [1675, 1648], [1685, 1670]]; const Ep = Wp.map((q) => hit(q, dA, YA, YB));
+    for (let i = 0; i < 3; i++) addStep([Wp[i], Ep[i], Ep[i + 1], Wp[i + 1]], i + 1);
+    // ---- winder: three wedges fanning from the inner corner, from line 4 round to the first tread of flight B
+    const Pv = [1836, 1623], R = 160; const a0 = Math.atan2(Wp[3][1] - Pv[1], Wp[3][0] - Pv[0]), a1 = ang + Math.PI / 2;
+    for (let k = 0; k < 3; k++) {
+      const t0 = a0 + (a1 - a0) * (k / 3), t1 = a0 + (a1 - a0) * ((k + 1) / 3), tm = (t0 + t1) / 2; const pt = (t, r) => [Pv[0] + Math.cos(t) * r, Pv[1] + Math.sin(t) * r];
+      const poly = [Pv, pt(t0, R * 1.02), pt(tm, R * 1.03), pt(t1, R * 1.02)]; if (k === 0) poly.splice(1, 0, Ep[3]);
+      addStep(poly, 4 + k);
     }
-    // railings both sides + stringers
-    for (const sd of [-1, 1]) {
-      const a = [S[0] + n[0] * sd * wdt / 2, S[1] + n[1] * sd * wdt / 2], b = [E[0] + n[0] * sd * wdt / 2, E[1] + n[1] * sd * wdt / 2];
-      const geo = new Geo(3); const steps = count - 1;
-      for (let k = 0; k < steps; k++) { const t0 = k / steps, t1 = (k + 1) / steps; const p0 = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], p1 = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1]; const y = base + riser * (k + 1); boxPiece(geo, p0, p1, 0.045, y + 0.86, y + 0.9, 0); boxPiece(geo, [p0[0], p0[1]], [p0[0] + 0.001, p0[1]], 0.03, y, y + 0.86, 0); }
-      mesh(geo.build(), [railMat, railMat, railMat], g, { name: 'stairrail' });
-      colliders.push({ fl: 0, x1: a[0], z1: a[1], x2: b[0], z2: b[1], r: 0.06, stair: true }); colliders.push({ fl: 1, x1: a[0], z1: a[1], x2: b[0], z2: b[1], r: 0.06, stair: true });
+    // ---- flight B: 13 risers along the north wall
+    const t = L / 13; const BA = [1852, 1630]; const up = [u[0], u[1]], np = [n[0], n[1]]; const wpx = wdt / M_PER_PX, tpx = t / M_PER_PX;
+    for (let j = 0; j < 13; j++) {
+      const p0 = [BA[0] + up[0] * tpx * j, BA[1] + up[1] * tpx * j]; const p1 = [p0[0] + np[0] * wpx, p0[1] + np[1] * wpx];
+      const p2 = [p1[0] + up[0] * tpx, p1[1] + up[1] * tpx], p3 = [p0[0] + up[0] * tpx, p0[1] + up[1] * tpx];
+      addStep([p0, p1, p2, p3], 7 + j, j > 11 ? base + riser * (7 + j) - 0.25 : LV.ground);
     }
-    // first-floor landing slab bridging the stair head to the passage
+    // ---- balustrade: arc + south edge of flight B (open sides in the plan); flight A is closed by walls on both sides
     {
-      const l0 = L - 0.15, l1 = L + 1.45; const hw = wdt / 2 + 0.05; const c = (a, b) => [S[0] + u[0] * a + n[0] * b, S[1] + u[1] * a + n[1] * b];
+      const railG = new Geo(3); const pts = []; const nA = 8;
+      for (let q = 0; q <= nA; q++) { const tt = a0 + (a1 - a0) * (q / nA); pts.push(pxw([Pv[0] + Math.cos(tt) * R * 1.04, Pv[1] + Math.sin(tt) * R * 1.04])); }
+      for (let q = 0; q < pts.length - 1; q++) { const yy = base + riser * (4 + Math.min(2, Math.floor((q / nA) * 3))) ; boxPiece(railG, pts[q], pts[q + 1], 0.045, yy + 0.88, yy + 0.92, 0); boxPiece(railG, pts[q], [pts[q][0] + 0.0001, pts[q][1]], 0.02, yy, yy + 0.9, 0);
+        colliders.push({ fl: 0, x1: pts[q][0], z1: pts[q][1], x2: pts[q + 1][0], z2: pts[q + 1][1], r: 0.06, stair: true }); }
+      const a = [S[0] + n[0] * wdt / 2, S[1] + n[1] * wdt / 2], b = [E[0] + n[0] * wdt / 2, E[1] + n[1] * wdt / 2];
+      const first = pts[pts.length - 1]; for (let k = 0; k < 13; k++) { const t0 = k / 13, t1 = (k + 1) / 13; const p0 = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], p1 = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1]; const yy = base + riser * (7 + k);
+        boxPiece(railG, p0, p1, 0.045, yy + 0.86, yy + 0.9, 0); boxPiece(railG, p0, [p0[0] + 0.0001, p0[1]], 0.02, yy, yy + 0.9, 0); }
+      mesh(railG.build(), [railMat, railMat, railMat], g, { name: 'stairrail' });
+      colliders.push({ fl: 0, x1: pts[pts.length - 1][0], z1: pts[pts.length - 1][1], x2: a[0], z2: a[1], r: 0.06, stair: true });
+      colliders.push({ fl: 0, x1: a[0], z1: a[1], x2: b[0], z2: b[1], r: 0.06, stair: true });
+      colliders.push({ fl: 1, x1: a[0], z1: a[1], x2: b[0], z2: b[1], r: 0.06, stair: true });   // guards the stairwell edge on the first floor
+    }
+    // ---- first-floor landing slab at the head of the stair (over the guest-bath roof), meeting the passage
+    {
+      const l0 = L - 0.2, l1 = L + 0.9; const hw = wdt / 2 + 0.05; const c = (a, b) => [S[0] + u[0] * a + n[0] * b, S[1] + u[1] * a + n[1] * b];
       const poly = [c(l0, -hw), c(l1, -hw), c(l1, hw), c(l0, hw)];
       mesh(flatPoly(poly, LV.f1 + 0.004, true, 1).build(), mats.slot('floor.fpass'), floorsG[1], { cast: false, name: 'floor.landing' });
       mesh(polySides(poly, LV.f1 - 0.25, LV.f1).build(), extMat, floorsG[1], { name: 'slabedge.landing' });
@@ -339,9 +371,6 @@ export function buildHouse(ctx) {
       frameRail(floorsG[1], c(l0, hw), c(l1, hw), LV.f1, 1.05); frameRail(floorsG[1], c(l1, hw), c(l1, -0.05), LV.f1, 1.05); addCollider(1, c(l1, hw), c(l1, -0.05), 0.05);
       addCollider(1, c(l0, hw), c(l1, hw), 0.05);
     }
-    // closed bottom: back wall piece at start
-    const fn = (x, z) => { const s = (x - S[0]) * u[0] + (z - S[1]) * u[1], tt = (x - S[0]) * n[0] + (z - S[1]) * n[1]; if (s < -0.05 || s > L + 0.4 || Math.abs(tt) > wdt / 2 + 0.02) return null; const idx = Math.min(count - 1, Math.max(0, Math.floor(s / tread))); return idx >= count - 1 || s > L ? LV.f1 : base + riser * (idx + 1); };
-    walkables.push({ fn, stair: true, floor: 0 });
     return { S, E, u, n, L, wdt };
   })();
 

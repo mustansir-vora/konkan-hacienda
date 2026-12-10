@@ -76,3 +76,6 @@ assets/models/sofa_02/
 assets/models/sofa_03/
 assets/models/throw_pillows_01/
 assets/models/vintage_cabinet_01/
+
+# local QA overlays built from client plans (never commit)
+qa-local/

@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LV } from './house.js';
 import { pip } from './house.js';
 
-const PR = 0.24;        // player radius
+const PR = 0.2;        // player radius
 const STEP = 0.52;      // max step-up
 export class Walker {
   constructor(camera, dom, house) {
