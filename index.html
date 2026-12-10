@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>The Konkan Hacienda</title>
+<meta name="description" content="Interactive real-time 3D walkthrough of The Konkan Hacienda, Devgad mango farm house.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23343d2d'/><path d='M20 52 50 26l30 26v22H20z' fill='%23b56c48'/></svg>">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="loader">
+  <div class="loader-inner">
+    <div class="brand">The Konkan Hacienda</div>
+    <div class="sub">Devgad Mango Farm House · Interactive 3D walkthrough</div>
+    <div class="bar"><i id="loader-bar"></i></div>
+    <div id="loader-msg" class="msg">Preparing…</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="room-label"></div>
+<div id="crosshair"></div>
+<div id="start-hint" class="hidden">Click to look around · <b>W A S D</b> move · <b>Shift</b> run · <b>Esc</b> release mouse</div>
+
+<canvas id="minimap" width="360" height="360"></canvas>
+
+<div id="dpad" class="hidden">
+  <button data-dir="f">▲</button>
+  <button data-dir="l">◀</button>
+  <button data-dir="b">▼</button>
+  <button data-dir="r">▶</button>
+</div>
+
+<button id="btn-options" aria-expanded="false">Options</button>
+
+<aside id="drawer" class="hidden" aria-label="Options">
+  <header>
+    <nav id="tabs">
+      <button data-tab="layers" class="on">Layers</button>
+      <button data-tab="goto">Go to</button>
+      <button data-tab="look">View</button>
+    </nav>
+    <button id="btn-close" aria-label="Close">✕</button>
+  </header>
+  <section id="tab-layers" class="tab on">
+    <input id="layer-search" type="search" placeholder="Search layers (e.g. sofa, floor, ceiling)…">
+    <div id="layer-list"></div>
+    <div class="row-actions">
+      <button id="btn-reset-layers">Reset to defaults</button>
+      <button id="btn-share-layers">Copy link to this setup</button>
+    </div>
+  </section>
+  <section id="tab-goto" class="tab">
+    <div class="seg" id="floor-seg"><button data-floor="0" class="on">Ground floor</button><button data-floor="1">First floor</button><button data-floor="x">Exterior</button></div>
+    <div id="goto-list"></div>
+  </section>
+  <section id="tab-look" class="tab">
+    <div class="field"><label>Time of day</label>
+      <div class="seg" id="mood-seg"><button data-mood="day" class="on">Daylight</button><button data-mood="golden">Golden hour</button><button data-mood="evening">Evening</button></div></div>
+    <div class="field"><label>Mode</label>
+      <div class="seg" id="mode-seg"><button data-mode="walk" class="on">Walk</button><button data-mode="orbit">Exterior orbit</button></div></div>
+    <div class="field"><label>Graphics quality</label>
+      <div class="seg" id="quality-seg"><button data-q="low">Low</button><button data-q="med">Medium</button><button data-q="high" class="on">High</button></div></div>
+    <div class="field"><label>Exposure <span id="exp-val"></span></label><input id="exposure" type="range" min="0.4" max="2.2" step="0.05" value="1"></div>
+    <div class="field toggles">
+      <label><input id="tg-lights" type="checkbox" checked> Interior lights</label>
+      <label><input id="tg-fans" type="checkbox" checked> Ceiling fans spinning</label>
+      <label><input id="tg-minimap" type="checkbox"> Mini-map</label>
+      <label><input id="tg-cutaway" type="checkbox"> Dollhouse cut-away (hide roofs, ceilings &amp; beams)</label>
+      <label>Show floors</label>
+      <div class="seg" id="floors-seg"><button data-fl="all" class="on">Both</button><button data-fl="0">Ground</button><button data-fl="1">First</button></div>
+    </div>
+    <div class="field desktop-only"><label>Eye height <span id="eye-val"></span></label><input id="eye" type="range" min="1.2" max="1.9" step="0.01" value="1.62"></div>
+    <p class="note desktop-only">Walk: <b>W A S D</b> / arrows · <b>Shift</b> run · mouse look · <b>Esc</b> frees the cursor · <b>F</b> toggles Options · <b>M</b> mini-map</p>
+  </section>
+</aside>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
