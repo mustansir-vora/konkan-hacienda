@@ -190,7 +190,7 @@ $('#btn-share-layers').onclick = async () => { const l = shareLink(); try { awai
 addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.code === 'KeyF') setDrawer(!drawerOpen); if (e.code === 'KeyM') { const c = $('#tg-minimap'); c.checked = !c.checked; minimap.setOpen(c.checked); } });
 buildLayerUI($('#layer-list'), $('#layer-search')); setRoomFilter(walker.room); buildGoto(0);
 setDrawer(false); $('#exp-val').textContent = '1.00'; $('#eye-val').textContent = walker.eye.toFixed(2) + ' m';
-document.addEventListener('pointerlockchange', () => { $('#start-hint').classList.toggle('hidden', touch || !!document.pointerLockElement || walker.mode !== 'walk'); });
+addEventListener('mousedown', () => $('#start-hint').classList.add('hidden'), { once: true });
 
 // ---------------------------------------------------------------------------------------
 // loop

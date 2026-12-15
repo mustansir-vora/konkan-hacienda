@@ -73,3 +73,4 @@ body.touch #dpad{display:grid}
 .room-h{margin:2px 0 10px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.06);font:500 12px Inter,sans-serif;color:var(--mute)}
 .room-h b{color:var(--ink);font-weight:600}
 .room-empty{padding:14px 4px;color:var(--mute);font:13px Inter,sans-serif;text-align:center}
+#gl{cursor:grab}body.dragging #gl{cursor:grabbing}

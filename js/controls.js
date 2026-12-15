@@ -86,10 +86,11 @@ export class Walker {
     addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; this.keys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
-    dom.addEventListener('mousedown', (e) => { if (this.mode !== 'walk') return; this.dragging = true; this._moved = 0; if (!this.locked && e.pointerType !== 'touch') { try { const pr = dom.requestPointerLock && dom.requestPointerLock(); if (pr && pr.catch) pr.catch(() => {}); } catch (er) { /* */ } } });
-    addEventListener('mouseup', () => { this.dragging = false; });
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === dom; document.body.classList.toggle('locked', this.locked); });
-    addEventListener('mousemove', (e) => { if (this.mode !== 'walk') return; if (this.locked) this._look(e.movementX, e.movementY); else if (this.dragging && e.buttons) this._look(e.movementX, e.movementY, 0.003); });
+    // look around only while the mouse button is held down (click & drag); no pointer lock, so moving or scrolling never turns the view
+    dom.addEventListener('mousedown', (e) => { if (this.mode !== 'walk' || e.button !== 0) return; this.dragging = true; this._moved = 0; document.body.classList.add('dragging'); e.preventDefault(); });
+    const stop = () => { this.dragging = false; document.body.classList.remove('dragging'); };
+    addEventListener('mouseup', stop); addEventListener('blur', stop); document.addEventListener('mouseleave', stop);
+    addEventListener('mousemove', (e) => { if (this.mode !== 'walk' || !this.dragging) return; if (!(e.buttons & 1)) { stop(); return; } this._moved += Math.abs(e.movementX) + Math.abs(e.movementY); this._look(e.movementX, e.movementY, 0.003); });
     // touch look (multi-touch safe: only touches that started on the canvas)
     const tmap = new Map();
     dom.addEventListener('touchstart', (e) => { document.body.classList.add('touch'); for (const t of e.changedTouches) tmap.set(t.identifier, [t.clientX, t.clientY]); }, { passive: true });
