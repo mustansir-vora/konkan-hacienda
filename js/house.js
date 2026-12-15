@@ -129,6 +129,35 @@ export function buildHouse(ctx) {
 
   // ---- floors, ceilings, slabs ---------------------------------------------------
   const plinthMat = mats.slot('plinth'); const roofMat = mats.slot('roof');
+  // ---- roof eaves: the slabs in the drone photos cantilever past the walls with a thick white fascia -----
+  const EAVE = 0.38, FASCIA = 0.26;
+  const inAny = (pt, list) => list.some((q) => pip(pt, q.poly));
+  const addEaves = (fl, r, rms, dks, top, g) => {
+    const poly = r.poly, n = poly.length, sgn = polyArea(poly) > 0 ? 1 : -1;
+    const others = [...rms.filter((q) => q !== r), ...dks]; const above = fl === 0 ? [...ffRooms, ...ffDecks] : [];
+    const nrm = []; const exp = [];
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n]; const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; const nx = (sgn * dz) / L, nz = (-sgn * dx) / L; nrm.push([nx, nz]);
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const out = [m[0] + nx * 0.3, m[1] + nz * 0.3], inn = [m[0] - nx * 0.25, m[1] - nz * 0.25];
+      exp.push(L > 0.4 && !inAny(out, others) && !(fl === 0 && inAny(inn, above)) && !inAny(out, fl === 0 ? ffRooms.concat(ffDecks) : []));
+    }
+    if (!exp.some(Boolean)) return;
+    const vtx = poly.map((p, i) => { const e1 = exp[(i + n - 1) % n], e2 = exp[i]; const n1 = nrm[(i + n - 1) % n], n2 = nrm[i];
+      if (e1 && e2) { const k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; const f = EAVE / Math.max(k, 0.5); return [p[0] + (n1[0] + n2[0]) * f, p[1] + (n1[1] + n2[1]) * f]; }
+      if (e1) return [p[0] + n1[0] * EAVE, p[1] + n1[1] * EAVE]; if (e2) return [p[0] + n2[0] * EAVE, p[1] + n2[1] * EAVE]; return p; });
+    const top2 = new Geo(1), soff = new Geo(1), fas = new Geo(1); const up = V(0, 1, 0), dn = V(0, -1, 0); let u = 0;
+    for (let i = 0; i < n; i++) {
+      if (!exp[i]) continue; const j = (i + 1) % n; const a = poly[i], b = poly[j], qa = vtx[i], qb = vtx[j]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      top2.quad(0, V(a[0], top, a[1]), V(b[0], top, b[1]), V(qb[0], top, qb[1]), V(qa[0], top, qa[1]), up, [a[0], a[1]], [b[0], b[1]], [qb[0], qb[1]], [qa[0], qa[1]]);
+      soff.quad(0, V(a[0], top - FASCIA, a[1]), V(b[0], top - FASCIA, b[1]), V(qb[0], top - FASCIA, qb[1]), V(qa[0], top - FASCIA, qa[1]), dn, [a[0], a[1]], [b[0], b[1]], [qb[0], qb[1]], [qa[0], qa[1]]);
+      const o = V(nrm[i][0], 0, nrm[i][1]); fas.quad(0, V(qa[0], top - FASCIA, qa[1]), V(qb[0], top - FASCIA, qb[1]), V(qb[0], top, qb[1]), V(qa[0], top, qa[1]), o, [u, top - FASCIA], [u + L, top - FASCIA], [u + L, top], [u, top]); u += L;
+    }
+    mesh(top2.build(), roofMat, g, { cast: fl === 0, name: `roof.ov.${r.id}` });
+    mesh(fas.build(), extMat, g, { name: `slabedge.ov.${r.id}` });
+    mesh(soff.build(), extMat, g, { cast: false, name: `deckceil.ov.${r.id}` });
+  };
+
   [[0, gfRooms, gfDecks], [1, ffRooms, ffDecks]].forEach(([fl, rms, dks]) => {
     const y = floorY(fl), g = floorsG[fl];
     for (const r of rms) {
@@ -140,6 +169,7 @@ export function buildHouse(ctx) {
       if (fl === 0) { mesh(flatPoly(r.poly, top, true, 1).build(), roofMat, g, { cast: true, name: `roof.${r.id}` }); } else mesh(flatPoly(r.poly, top, true, 1).build(), roofMat, g, { name: `roof.${r.id}` });
       if (fl === 0) mesh(polySides(r.poly, LV.ground - 0.25, y).build(), plinthMat, g, { name: `plinth.${r.id}` });
       walkables.push({ floor: fl, poly: r.poly, y });
+      addEaves(fl, r, rms, dks, top, g);
     }
     for (const d of dks) {
       const mat = mats.slot(fl === 0 ? 'deck.gf' : 'deck.ff');

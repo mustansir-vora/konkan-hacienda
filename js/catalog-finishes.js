@@ -156,7 +156,8 @@ registerLayer({ id: 'col', group: 'Exterior & outdoors', sub: 'Building', label:
   { id: 'plaster', label: 'Plaster', swatch: '#c9bba5', set: [{ slot: 'col', spec: { tex: 'white_stucco', size: 2, tint: '#C9BBA5', exact: true } }] },
   { id: 'stone', label: 'Stone clad', swatch: '#7e7a70', set: [{ slot: 'col', spec: { tex: 'stacked_stone_wall', size: 1.5 } }] },
   { id: 'teak', label: 'Teak timber', swatch: '#795038', set: [{ slot: 'col', spec: { tex: 'wood_planks', size: 1.2, tint: '#7a4c2e' } }] }] });
-registerLayer({ id: 'roof', group: 'Exterior & outdoors', sub: 'Building', label: 'Roof surface', default: 'terracotta', options: [
+registerLayer({ id: 'roof', group: 'Exterior & outdoors', sub: 'Building', label: 'Roof surface', default: 'white', options: [
+  { id: 'white', label: 'White waterproofed slab', swatch: '#e9e6df', set: [{ slot: 'roof', spec: { tex: 'white_stucco', size: 4, tint: '#b9b6ae', exact: true, rough: 0.92, normal: 0.4 } }] },
   { id: 'terracotta', label: 'Terracotta tile', swatch: '#9a4f35', set: [{ slot: 'roof', spec: { tex: 'clay_roof_tiles', size: 2.5, rough: 0.85 } }] },
   { id: 'brick', label: 'Clay tile (dark)', swatch: '#6b3a28', set: [{ slot: 'roof', spec: { tex: 'clay_roof_tiles_02', size: 2.5 } }] },
   { id: 'screed', label: 'Grey waterproofed screed', swatch: '#8d8a85', set: [{ slot: 'roof', spec: { tex: 'concrete_floor_painted', size: 3, tint: '#9b9892' } }] }] });
@@ -177,7 +178,7 @@ registerLayer({ id: 'rail', group: 'Exterior & outdoors', sub: 'Windows, doors &
 registerLayer({ id: 'stair', group: 'Exterior & outdoors', sub: 'Windows, doors & railings', label: 'Staircase finish', default: 'stone', options: [
   { id: 'stone', label: 'Flagstone', swatch: '#6f7566', set: [{ slot: 'stair', spec: { tex: 'stone_tiles', size: 2 } }] },
   { id: 'teak', label: 'Teak treads', swatch: '#795038', set: [{ slot: 'stair', spec: { tex: 'stair_planks', size: 1.5, tint: '#a87a52' } }] }] });
-registerLayer({ id: 'ground', group: 'Exterior & outdoors', sub: 'Landscape', label: 'Ground cover', default: 'lawn', options: [
+registerLayer({ id: 'ground', group: 'Exterior & outdoors', sub: 'Landscape', label: 'Ground cover', default: 'dry', options: [
   { id: 'lawn', label: 'Lawn', swatch: '#5d7a3a', set: [{ slot: 'ground', spec: { tex: 'leafy_grass', size: 4, rough: 1, tint: '#a8b98c' } }] },
   { id: 'dry', label: 'Dry grass', swatch: '#9a8a52', set: [{ slot: 'ground', spec: { tex: 'sparse_grass', size: 4, rough: 1 } }] },
   { id: 'laterite', label: 'Red laterite soil', swatch: '#8a4a30', set: [{ slot: 'ground', spec: { tex: 'red_laterite_soil_stones', size: 3, rough: 1 } }] }] });

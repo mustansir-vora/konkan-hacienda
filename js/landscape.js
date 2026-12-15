@@ -107,6 +107,49 @@ function buildPath(ctx, kind) {
   const edge = pbr({ tex: 'stone_tiles', size: 1.2, tint: '#8a8578' }); for (const sd of [-1, 1]) { const e = new THREE.Mesh(metricBox(x1 - x0, 0.06, 0.18), edge); e.position.set((x0 + x1) / 2, 0.03, z + sd * (w / 2 + 0.09)); e.receiveShadow = true; g.add(e); }
   return g;
 }
+function buildApron(ctx, kind) {   // bare red laterite forecourt in front of the entrance, as in the drone photos
+  const g = new THREE.Group(); g.name = 'forecourt'; const porch = ctx.house.decks.find((d) => d.id === 'porch'); const P = porch ? porch.centroid : [15.5, -2];
+  const mat = pbr({ tex: 'red_laterite_soil_stones', size: 3, tint: kind === 'dry' ? '#b5a98f' : '#e2a784', rough: 1 });
+  const cx = P[0] + 5.2, cz = P[1] + 0.8, rx = 9.5, rz = 8.2; const pts = [];
+  const r = rng(11); for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; const k = 1 + (r() - 0.5) * 0.16; pts.push(new THREE.Vector2(Math.cos(a) * rx * k, Math.sin(a) * rz * k)); }
+  const geo = new THREE.ShapeGeometry(new THREE.Shape(pts)); geo.rotateX(-Math.PI / 2); const u = geo.attributes.uv, pp = geo.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, pp.getX(i), pp.getZ(i));
+  const m = new THREE.Mesh(geo, mat); m.position.set(cx, 0.012, cz); m.receiveShadow = true; g.add(m);
+  return g;
+}
+// coconut palms: a leaning grove east and south of the house, as seen in the drone photos
+function buildPalms(ctx) {
+  const root = new THREE.Group(); root.name = 'palms'; const r = rng(31); const B = ctx.house.bounds; const pool = ctx.house.poolPoly;
+  const variants = 3; const trunkG = [], crownG = [];
+  for (let v = 0; v < variants; v++) {
+    const H = 7.5 + v * 1.6, lean = 0.9 + v * 0.35; const seg = 9; const tp = [], ti = [], tn = [];
+    const centre = (t) => new THREE.Vector3(lean * t * t * 1.1, H * t, 0.25 * lean * t * t);
+    for (let i = 0; i <= seg; i++) { const t = i / seg, c = centre(t), rad = 0.2 - 0.09 * t; for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; tp.push(c.x + Math.cos(a) * rad, c.y, c.z + Math.sin(a) * rad); tn.push(Math.cos(a), 0, Math.sin(a)); } }
+    for (let i = 0; i < seg; i++) for (let k = 0; k < 8; k++) { const a = i * 8 + k, b = i * 8 + (k + 1) % 8; ti.push(a, a + 8, b, b, a + 8, b + 8); }
+    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3)); tg.setIndex(ti); trunkG.push(tg);
+    const top = centre(1); const cp = [], cn = [], ci = []; const fronds = 17;
+    for (let f = 0; f < fronds; f++) {
+      const az = (f / fronds) * Math.PI * 2 + r() * 0.3, len = 3.2 + r() * 0.8, droop = 0.9 + r() * 0.7, rise = 0.5 + r() * 0.8; const dir = new THREE.Vector3(Math.cos(az), 0, Math.sin(az)); const side = new THREE.Vector3(-dir.z, 0, dir.x); const base = cp.length / 3;
+      for (let i = 0; i <= 6; i++) { const t = i / 6; const pos = top.clone().addScaledVector(dir, len * t).add(new THREE.Vector3(0, rise * Math.sin(t * Math.PI * 0.7) * 1.2 - droop * t * t * 1.6 + 0.1, 0)); const w = 0.36 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * (1 - 0.25 * t) + 0.03;
+        for (const sg of [-1, 1]) { const q = pos.clone().addScaledVector(side, sg * w).add(new THREE.Vector3(0, -w * 0.55, 0)); cp.push(q.x, q.y, q.z); cn.push(0, 1, 0); } }
+      for (let i = 0; i < 6; i++) { const a = base + i * 2; ci.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('normal', new THREE.Float32BufferAttribute(cn, 3)); cg.setIndex(ci); crownG.push(cg);
+  }
+  const bark = new THREE.MeshStandardMaterial({ color: 0x8b7a62, roughness: 1 }); const leaf = new THREE.MeshStandardMaterial({ color: 0x4a6b2c, roughness: 0.85, side: THREE.DoubleSide });
+  const pts = []; const inPool = (x, z) => pool.some((p) => Math.hypot(p[0] - x, p[1] - z) < 6);
+  for (let tries = 0; pts.length < 46 && tries < 3000; tries++) {
+    const east = r() < 0.55; const x = east ? B[2] + 6 + r() * 26 : (r() * 2 - 1) * 42; const z = east ? B[1] - 14 + r() * 34 : B[3] + 8 + r() * 24;
+    if (x > B[0] - 12 && x < B[2] + 6 && z > B[1] - 12 && z < B[3] + 8) continue; if (x > 14 && Math.abs(z + 2) < 6.5) continue; if (inPool(x, z)) continue; if (pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.6)) continue; pts.push([x, z, 0.85 + r() * 0.5, r() * 6.28, Math.floor(r() * variants)]);
+  }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (let v = 0; v < variants; v++) {
+    const mine = pts.filter((t) => t[4] === v); if (!mine.length) continue;
+    const tI = new THREE.InstancedMesh(trunkG[v], bark, mine.length), cI = new THREE.InstancedMesh(crownG[v], leaf, mine.length); tI.castShadow = cI.castShadow = true; tI.receiveShadow = true;
+    mine.forEach((t, i) => { p.set(t[0], 0, t[1]); e.set(0, t[3], 0); q.setFromEuler(e); sc.setScalar(t[2]); m4.compose(p, q, sc); tI.setMatrixAt(i, m4); cI.setMatrixAt(i, m4); });
+    root.add(tI, cI);
+  }
+  return root;
+}
 function buildPoolDeck(ctx, kind) {
   const g = new THREE.Group(); g.name = 'pool-paving'; const out = offsetConvex(ctx.house.poolPoly, 2.4); const inn = offsetConvex(ctx.house.poolPoly, 0.34);
   const shape = new THREE.Shape(out.map((p) => new THREE.Vector2(p[0], p[1]))); shape.holes.push(new THREE.Path(inn.map((p) => new THREE.Vector2(p[0], p[1]))));
@@ -161,6 +204,13 @@ export function registerLandscape() {
   registerLayer({ id: 'land.path', group: G, sub: SUB, label: 'Entrance path', optional: true, default: 'stone', options: [
     { id: 'stone', label: 'Stone slabs', swatch: '#a29783', build: (ctx) => buildPath(ctx, 'stone') },
     { id: 'gravel', label: 'Gravel drive', swatch: '#c8b79a', build: (ctx) => buildPath(ctx, 'gravel') },
+  ] });
+  registerLayer({ id: 'land.apron', group: G, sub: SUB, label: 'Entrance forecourt', optional: true, default: 'red', options: [
+    { id: 'red', label: 'Red laterite earth', swatch: '#b9694a', build: (ctx) => buildApron(ctx, 'red') },
+    { id: 'dry', label: 'Dry packed earth', swatch: '#a89a82', build: (ctx) => buildApron(ctx, 'dry') },
+  ] });
+  registerLayer({ id: 'land.palms', group: G, sub: SUB, label: 'Coconut palms', optional: true, default: 'grove', options: [
+    { id: 'grove', label: 'Coconut grove', swatch: '#5d7f3a', build: (ctx) => buildPalms(ctx) },
   ] });
   registerLayer({ id: 'land.pooldeck', group: G, sub: 'Pool', label: 'Pool surround paving', optional: true, default: 'flag', options: [
     { id: 'flag', label: 'Flagstone', swatch: '#8f9484', build: (ctx) => buildPoolDeck(ctx, 'flag') },
