@@ -90,7 +90,7 @@ export class Walker {
     dom.addEventListener('mousedown', (e) => { if (this.mode !== 'walk' || e.button !== 0) return; this.dragging = true; this._moved = 0; document.body.classList.add('dragging'); e.preventDefault(); });
     const stop = () => { this.dragging = false; document.body.classList.remove('dragging'); };
     addEventListener('mouseup', stop); addEventListener('blur', stop); document.addEventListener('mouseleave', stop);
-    addEventListener('mousemove', (e) => { if (this.mode !== 'walk' || !this.dragging) return; if (!(e.buttons & 1)) { stop(); return; } this._moved += Math.abs(e.movementX) + Math.abs(e.movementY); this._look(e.movementX, e.movementY, 0.003); });
+    addEventListener('mousemove', (e) => { if (this.mode !== 'walk' || !this.dragging) return; if (!(e.buttons & 1)) { stop(); return; } this._moved += Math.abs(e.movementX) + Math.abs(e.movementY); this._look(-e.movementX, -e.movementY, 0.003); });   // inverted: dragging right turns the view left, dragging up looks down
     // touch look (multi-touch safe: only touches that started on the canvas)
     const tmap = new Map();
     dom.addEventListener('touchstart', (e) => { document.body.classList.add('touch'); for (const t of e.changedTouches) tmap.set(t.identifier, [t.clientX, t.clientY]); }, { passive: true });
