@@ -70,3 +70,6 @@ body.touch #dpad{display:grid}
 .toggles label{display:block;margin:6px 0;font-size:13px;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:400}
 .note{font-size:12px;color:var(--mute)}
 @media (max-width:639px),(pointer:coarse) and (max-height:540px){.desktop-only{display:none!important}#start-hint{display:none!important}#drawer{left:12px;width:auto;max-height:62vh}}
+.room-h{margin:2px 0 10px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.06);font:500 12px Inter,sans-serif;color:var(--mute)}
+.room-h b{color:var(--ink);font-weight:600}
+.room-empty{padding:14px 4px;color:var(--mute);font:13px Inter,sans-serif;text-align:center}

@@ -10,7 +10,7 @@ import { setModelAniso, updateModelCull } from './models.js';
 import { mergeStatic } from './merge.js';
 import { createMats, applySlot } from './slots.js';
 import { buildHouse, LV, pip } from './house.js';
-import { initLayers, buildLayerUI, resetAll, shareLink } from './layers.js';
+import { initLayers, buildLayerUI, resetAll, shareLink, setRoomFilter } from './layers.js';
 import { defaultNeutrals } from './catalog-finishes.js';
 import './furniture/index.js';
 import { registerLandscape } from './landscape.js';
@@ -151,7 +151,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const walker = new Walker(camera, canvas, ctx.house); ctx.walker = walker;
 const minimap = new Minimap($('#minimap'), ctx.house, walker);
 const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); };
-let labelT; walker.onRoom = (r) => { const el = $('#room-label'); el.textContent = r ? r.name : 'Outdoors'; el.classList.add('show'); clearTimeout(labelT); labelT = setTimeout(() => el.classList.remove('show'), 2600); };
+let labelT; walker.onRoom = (r) => { setRoomFilter(r); const el = $('#room-label'); el.textContent = r ? r.name : 'Outdoors'; el.classList.add('show'); clearTimeout(labelT); labelT = setTimeout(() => el.classList.remove('show'), 2600); };
 
 function spawnPoint(room) { if (pip(room.centroid, room.poly)) return room.centroid; const b = room.bbox; for (let i = 0; i < 400; i++) { const p = [b[0] + Math.random() * (b[2] - b[0]), b[1] + Math.random() * (b[3] - b[1])]; if (pip(p, room.poly)) return p; } return room.poly[0]; }
 function buildGoto(floor) {
@@ -188,7 +188,7 @@ $('#tg-minimap').onchange = (e) => minimap.setOpen(e.target.checked);
 $('#btn-reset-layers').onclick = () => { resetAll(); toast('Layers reset to defaults'); };
 $('#btn-share-layers').onclick = async () => { const l = shareLink(); try { await navigator.clipboard.writeText(l); toast('Link copied – it restores this exact setup'); } catch (e) { prompt('Copy this link', l); } };
 addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.code === 'KeyF') setDrawer(!drawerOpen); if (e.code === 'KeyM') { const c = $('#tg-minimap'); c.checked = !c.checked; minimap.setOpen(c.checked); } });
-buildLayerUI($('#layer-list'), $('#layer-search')); buildGoto(0);
+buildLayerUI($('#layer-list'), $('#layer-search')); setRoomFilter(walker.room); buildGoto(0);
 setDrawer(false); $('#exp-val').textContent = '1.00'; $('#eye-val').textContent = walker.eye.toFixed(2) + ' m';
 document.addEventListener('pointerlockchange', () => { $('#start-hint').classList.toggle('hidden', touch || !!document.pointerLockElement || walker.mode !== 'walk'); });
 

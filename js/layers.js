@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { mergeStatic } from './merge.js';
 import { applySlot } from './slots.js';
+import { layerAppliesTo } from './roomfilter.js';
 
 export const registry = [];
 const byId = new Map();
@@ -74,6 +75,10 @@ export function shareLink() { const s = btoa(unescape(encodeURIComponent(JSON.st
 // ---------------------------------------------------------------------------------------
 // UI
 // ---------------------------------------------------------------------------------------
+const roomFilter = { on: false, room: null, apply: null };
+/** Show only the options of this room (null = outdoors); call whenever the visitor enters another room. */
+export function setRoomFilter(room) { roomFilter.on = true; roomFilter.room = room || null; if (roomFilter.apply) roomFilter.apply(); }
+
 export function buildLayerUI(root, search) {
   const groups = new Map();
   for (const def of registry) { if (!groups.has(def.group)) groups.set(def.group, new Map()); const g = groups.get(def.group); if (!g.has(def.sub || '')) g.set(def.sub || '', []); g.get(def.sub || '').push(def); }
@@ -99,10 +104,19 @@ export function buildLayerUI(root, search) {
     root.appendChild(g);
   }
   if (root.firstChild) root.firstChild.classList.add('open');
-  search.oninput = () => {
-    const q = search.value.trim().toLowerCase();
-    root.querySelectorAll('.grp').forEach((g) => { let any = false; g.querySelectorAll('.cat').forEach((c) => { const hit = !q || c.dataset.q.includes(q); c.style.display = hit ? '' : 'none'; any = any || hit; }); g.style.display = any ? '' : 'none'; if (q) g.classList.add('open'); });
-    root.querySelectorAll('.sub-h').forEach((h) => { let n = h.nextElementSibling, any = false; while (n && n.classList.contains('cat')) { if (n.style.display !== 'none') any = true; n = n.nextElementSibling; } h.style.display = any ? '' : 'none'; });
+  // ---- filtering: only the layers of the room the visitor is in (plus the search box) ----
+  root.parentNode.querySelectorAll(':scope > .room-h').forEach((e) => e.remove());
+  const head = document.createElement('div'); head.className = 'room-h'; root.parentNode.insertBefore(head, root);
+  const empty = document.createElement('div'); empty.className = 'room-empty'; empty.textContent = 'Nothing to customise here.'; root.appendChild(empty);
+  const refilter = () => {
+    const q = search.value.trim().toLowerCase(); const byRoom = roomFilter.on; const room = roomFilter.room;
+    head.style.display = byRoom ? '' : 'none'; head.innerHTML = byRoom ? `Options for <b>${room ? room.name : 'Outdoors'}</b>` : '';
+    let total = 0;
+    for (const { def, el } of refs) { const hit = (!byRoom || layerAppliesTo(def, room)) && (!q || el.dataset.q.includes(q)); el.style.display = hit ? '' : 'none'; if (hit) total++; }
+    root.querySelectorAll('.grp').forEach((g) => { let any = false; g.querySelectorAll('.cat').forEach((c) => { if (c.style.display !== 'none') any = true; }); g.style.display = any ? '' : 'none'; if (q || byRoom) g.classList.add('open'); const n = [...g.querySelectorAll('.cat')].filter((c) => c.style.display !== 'none').length; g.querySelector('h3 span').textContent = n; });
+    root.querySelectorAll('.sub-h').forEach((h) => { let n = h.nextElementSibling, any = false; while (n && n.classList.contains('cat')) { if (n.style.display !== 'none') any = true; n = n.nextElementSibling; } h.style.display = any && !byRoom ? '' : 'none'; });   // sub-headings only repeat the room name when filtered to one room
+    empty.style.display = total ? 'none' : '';
   };
+  search.oninput = refilter; roomFilter.apply = refilter; refilter();
   onChange((def) => { if (def === null) buildLayerUI(root, search); });
 }
